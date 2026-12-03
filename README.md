@@ -1,7 +1,7 @@
 # Pan-Tilt Object Tracker (PDE4446 Sensing and Control)
 
 A Python vision system that detects an object with a USB camera and keeps it centred by
-driving a pan-tilt rig running the (unmodified) [PanTiltSerial](https://github.com/MrRox1337/PanTiltSerial) firmware.
+driving a pan-tilt rig running the [PanTiltSerial](https://github.com/MrRox1337/PanTiltSerial) firmware.
 
 > **TODO before submission:** fill in every section marked _TODO_, add your measured results,
 > and link your 5-minute demo video.
