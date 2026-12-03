@@ -1,0 +1,6 @@
+opencv-python>=4.8
+numpy>=1.24
+pyserial>=3.5
+matplotlib>=3.7
+# Optional: only for the YOLO version (yolo/yolo_main.py)
+ultralytics>=8.3

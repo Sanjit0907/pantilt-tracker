@@ -1,0 +1,11 @@
+Loading YOLO model...
+Model classes: ['pingpong', 'soccer', 'bottle']
+Log: logs/objtest_B.csv
+  frames          360
+  detection_rate  0.831
+  mean_fps        5.087
+  mean_proc_ms    222.782
+  mean_err_px     69.795
+  rms_err_px      73.342
+  p95_err_px      97.890
+  max_err_px      186.051

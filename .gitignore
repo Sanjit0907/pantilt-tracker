@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+# Videos are large - keep them out of git (share a link in the README instead)
+recordings/*.mp4
+recordings/*.avi
+# Raw per-frame logs; commit only the ones you cite in the README (git add -f)
+logs/*.csv
+# YOLO weights (re-downloaded automatically)
+*.pt
+recordings/*.jpg
+# Training data and runs (large; sources are on Roboflow)
+datasets/
+runs/
+# Roboflow exports (large; sources are on Roboflow)
+*.yolo26/
+yolo/logs/*.csv
+# Our own trained models are small (~5 MB) and needed to run the tracker, so keep them
+!yolo/balls_best.pt
+!yolo/objects_best.pt
+# Leftover from the dropped one-shot template detector (webcam photo)
+yolo/objectc_template.png
