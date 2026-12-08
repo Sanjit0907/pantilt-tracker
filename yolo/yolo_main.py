@@ -123,7 +123,7 @@ class YoloTuner:
 
 def parse_args():
     ap = argparse.ArgumentParser(description="Pan-tilt tracker (YOLO detector)")
-    ap.add_argument("--source", default="0", help="camera index or video file")
+    ap.add_argument("--source", default="1", help="camera index or video file")
     rig = ap.add_mutually_exclusive_group()
     rig.add_argument("--port", help="serial port of the rig, e.g. COM5")
     rig.add_argument("--mock", action="store_true", help="no rig: log commands only")
