@@ -9,7 +9,7 @@ Usage (from the project folder):
   py -3.11 yolo/detect_balls.py --source clip.mp4  # video file
   py -3.11 yolo/detect_balls.py --source photo.jpg # single image
 
-Keys:  0 = everything, 1 = ping-pong only, 2 = soccer only, 3 = bottle only,
+Keys:  0 = everything, 1 = ping-pong only, 2 = soccer only, 3 = Galaxy Buds case only,
        s = save snapshot, q = quit
 Slider "Conf %": minimum confidence for a box to be shown.
 """
@@ -21,7 +21,7 @@ import time
 import cv2
 from ultralytics import YOLO
 
-COLOURS = {0: (0, 140, 255), 1: (255, 255, 255), 2: (255, 200, 0)}   # BGR: orange ping-pong, white soccer, blue bottle
+COLOURS = {0: (0, 140, 255), 1: (255, 255, 255), 2: (255, 200, 0)}   # BGR: orange ping-pong, white soccer, blue buds case
 WIN = "Ball detection"
 
 
@@ -51,7 +51,7 @@ def main():
     ap.add_argument("--source", default="0", help="camera index, video file or image")
     # Model sits next to this script, so the program works from any folder.
     here = os.path.dirname(os.path.abspath(__file__))
-    best = os.path.join(here, "objects_best.pt")          # balls + bottle, if trained
+    best = os.path.join(here, "buds_best.pt")             # balls + Galaxy Buds case, if trained
     ap.add_argument("--model", default=best if os.path.exists(best) else os.path.join(here, "balls_best.pt"))
     ap.add_argument("--conf", type=float, default=0.10)   # tested on webcam snapshots: 9/10 found, 0 false boxes
     ap.add_argument("--imgsz", type=int, default=416)
@@ -97,7 +97,7 @@ def main():
         mode = "both" if classes is None else names[classes[0]]
         cv2.putText(frame, f"FPS {fps:4.1f}  infer {sum(r.speed.values()):4.1f} ms  showing: {mode}",
                     (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 1, cv2.LINE_AA)
-        cv2.putText(frame, "0 all  1 ping-pong  2 soccer  3 bottle  s snapshot  q quit",
+        cv2.putText(frame, "0 all  1 ping-pong  2 soccer  3 buds  s snapshot  q quit",
                     (8, frame.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1, cv2.LINE_AA)
         cv2.imshow(WIN, frame)
 

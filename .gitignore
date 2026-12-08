@@ -21,3 +21,4 @@ yolo/logs/*.csv
 !yolo/objects_best.pt
 # Leftover from the dropped one-shot template detector (webcam photo)
 yolo/objectc_template.png
+!yolo/buds_best.pt
