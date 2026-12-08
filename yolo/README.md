@@ -1,12 +1,12 @@
 # YOLO tracker
 
 The pan-tilt tracker driven by **custom-trained YOLO26n** models that detect the two assessed balls and
-Object C, a plastic bottle.
+Object C, a Samsung Galaxy Buds3 Pro charging case.
 Everything after detection is shared with the colour-based program in `tracker/`: the Kalman filter,
 PID controller, serial rig driver, logger and overlay.
 
 ```
-camera -> YOLO26n (pingpong / soccer / bottle) -> Kalman -> PID -> serial rig -> servos
+camera -> YOLO26n (pingpong / soccer / buds) -> Kalman -> PID -> serial rig -> servos
 ```
 
 | File | What it does |
@@ -15,8 +15,9 @@ camera -> YOLO26n (pingpong / soccer / bottle) -> Kalman -> PID -> serial rig ->
 | `detect_balls.py` | Detection only (no rig), for checking the model |
 | `yolo_detector.py` | Wraps the model, picks the best box, confidence hysteresis |
 | `balls_best.pt` | Trained ball model (pingpong / soccer), used for keys 0-2 |
-| `objects_best.pt` | Trained 3-class model (pingpong / soccer / bottle), used for Object C |
-| `train/merge_datasets.py` | Merges the Roboflow exports into one dataset (`--bottle-dir` adds the bottle) |
+| `buds_best.pt` | Trained 3-class model (pingpong / soccer / buds), used for Object C |
+| `train/make_buds_dataset.py` | Builds the Object C dataset (pasted cut-outs + checked real photos) |
+| `train/merge_datasets.py` | Merges the Roboflow exports into one dataset (`--c-dir` adds Object C) |
 | `train/train.py` | Fine-tunes YOLO26n on that dataset |
 
 ## Run it
@@ -41,7 +42,7 @@ py -3.11 C:\Users\sanji\Desktop\pantilt_tracker\yolo\yolo_main.py --port COM5 --
 |---|---|
 | `0` | Track either ball (whichever is found) |
 | `1` / `2` | Track the ping-pong ball / the soccer ball |
-| `3` | Object C: plastic bottle (`objects_best.pt`, see below) |
+| `3` | Object C: Galaxy Buds3 Pro case (`buds_best.pt`, see below) |
 | `k` | Kalman filter on/off |
 | `a` | Show/hide all candidate boxes |
 | `p` | Return to centre when the ball is lost |
@@ -84,49 +85,65 @@ same room, with a 6-frame occlusion. `yolo_main.py --sim` closes the loop with a
 Plot: `logs/yolo_sim_compare.png`. _TODO: repeat on the real rig with each ball; tune Kp/Kd/Lead to reduce
 the ~26 px following lag._
 
-## Object C: a plastic bottle
-**Choice.** An ordinary plastic water bottle. It is common, easy to bring to the lab, and clearly
-**non-spherical**, so its outline depends strongly on how it is held:
-- upright, side-on: a tall narrow rectangle (box w/h about 0.3-0.4);
-- lying on its side: a wide rectangle (w/h about 2.5-3);
-- end-on (cap or base towards the camera): a small circle, w/h about 1;
-- tilted in between: anything between these, and the cap end and base end look different;
-- transparent plastic: the background shows through it and the label is often the most visible part.
+## Object C: a Galaxy Buds3 Pro case
+**Choice.** A Samsung Galaxy Buds3 Pro charging case. A plastic bottle was tried first (see the end of this
+section) but was unreliable on the real rig, so it was replaced. The case is small, silver/grey and **not a
+sphere**, so its outline changes a lot with how it is held:
+- closed, front-on: a rounded square (box w/h about 1);
+- lid open: taller, with the clear lid and the two earbuds on top (w/h about 0.7-0.8);
+- turned sideways or seen from above/below: a flatter shape (w/h up to about 1.5-2);
+- shiny metal finish: reflections change with the light, and it can blend into grey or white backgrounds.
 
-**Model.** A third Roboflow dataset (430 bottle images) was merged in as class 2 `bottle`
-(`merge_datasets.py --bottle-dir`), giving 651 images (457 train / 129 valid / 65 test). YOLO26n was
-fine-tuned for 80 epochs at 416 px on the CPU (`train.py --out yolo/objects_best.pt`).
+**Data.** No labelled dataset existed for this exact product, so one was built (`train/make_buds_dataset.py`):
+1. About 560 web images of the case were collected and duplicates removed (469 left).
+2. **Cut-outs:** 26 clean product shots on a plain background were cut out. Each cut-out is pasted onto real
+   indoor photos at a random size, angle (+-35 deg), flip, perspective, brightness, colour tint, blur, noise
+   and JPEG quality. The program places the case, so every box is exact. Cut-outs are split by product shot,
+   so validation and test cases are never seen in training.
+3. **Real photos:** an open-vocabulary detector (YOLO-World, prompt "earbuds charging case") proposed boxes on
+   the other web images. These were checked by eye and only the 33 correct ones were kept. One third go to
+   the test split, so the test score includes real scenes, not only pasted ones.
+4. The case was also pasted onto 10 of our own webcam snapshots (the real room and camera), keeping the
+   soccer-ball label, so the model learns both together.
 
-| Held-out test split (65 images) | mAP50 |
-|---|---|
-| all | 0.927 |
-| ping-pong | 0.943 |
-| soccer | 0.995 |
-| bottle | 0.842 |
+This gave 1,203 Object C images, merged with the ball data (`merge_datasets.py --c-dir`) into 1,424 images
+(1,138 train / 193 valid / 93 test). YOLO26n was fine-tuned from `balls_best.pt` for 40 epochs at 416 px on
+the CPU (`train.py --out yolo/buds_best.pt`, about 2 hours).
 
-Bottle test images: best bottle box at conf >= 0.45 in 36/43, >= 0.30 in 39/43.
+| Held-out test split (93 images) | mAP50 | mAP50-95 |
+|---|---|---|
+| buds case | 0.980 | 0.905 |
+| soccer | 0.995 | 0.933 |
+| ping-pong (only 4 test images) | 0.490 | 0.402 |
 
-**Why two models.** The 3-class model is slightly less confident on our webcam images of the soccer ball
-(median 0.35 vs 0.54 on the 10 snapshots). In the simulated closed-loop test its detection rate dropped from
-98.3% to 83.1%, mainly while first locking on. So the balls keep `balls_best.pt` and only Object C uses
-`objects_best.pt`, loaded the first time `3` is pressed (about 1 s). Only one model runs per frame, so speed
-is unchanged (~30-35 ms inference). If `objects_best.pt` is missing, Object C falls back to the COCO
-`bottle` class (`--c-model`, `--c-class`).
+- Real test photos (never trained on): the case was found in 11/11, confidence 0.89-0.94.
+- A separate product photo of the open case: found at 0.87.
+- False alarms: in all five ball-only test videos (600 frames checked) the model never reported a buds case
+  at conf >= 0.5.
+
+**Why two models.** Adding a third class makes the model less sure about the balls (the bottle model dropped
+the simulated soccer detection rate from 98.3% to 83.1%, and this one is weak on ping-pong). So the balls keep
+`balls_best.pt` and only Object C uses `buds_best.pt`, loaded the first time `3` is pressed (about 1 s) and
+restricted to the `buds` class. Only one model runs per frame, so speed is unchanged (~30-35 ms inference).
+Another model/class can be chosen with `--c-model` and `--c-class`.
 
 **How its shape affects detection and tracking**
-- The tracked point is the **centre of the bounding box**. When the bottle rotates from upright to lying
-  down, the box changes from tall to wide about the same centre, so the aim point stays roughly fixed. When
-  it tilts towards the camera, the box shrinks and the centre moves towards the nearer end.
+- The tracked point is the **centre of the bounding box**. Opening the lid makes the box taller, so the centre
+  moves up by about half the lid height; the rig follows that small jump.
 - The box **aspect ratio (w/h)** is shown on screen and logged per frame (`box_w`, `box_h`, `conf` in the
-  CSV), so the outline change can be plotted against time while the bottle is rotated.
-- Confidence is highest side-on and lowest end-on, where the bottle looks like a small circle. The
+  CSV), so the outline change can be plotted against time while the case is rotated or opened.
+- Confidence is highest front-on and lower edge-on, where the case is a thin shape with few features. The
   thresholds are therefore separate from the balls: 0.30 to keep a lock near the Kalman prediction and 0.45
-  to start a new one (`--c-conf`, `--c-acquire-conf`). In the ball-only test video, Object C never locked onto
-  anything (0 false detections).
-- **Dataset weakness:** many training images show piles of bottles with only one of them labelled, which
-  teaches the model to ignore some real bottles. That partly explains the lower bottle mAP (0.84).
+  to start a new one (`--c-conf`, `--c-acquire-conf`).
+- **Dataset weakness:** most training images are pasted or product photos, which are cleaner than a live
+  webcam. Extra photos of the real case taken on the rig's webcam (`detect_balls.py`, key `s`) would make it
+  more robust.
 
-_TODO: rotation test on the rig (plot w/h, confidence and centring error vs time) and tracking measurements._
+_TODO: rotation / lid test on the rig (plot w/h, confidence and centring error vs time) and tracking measurements._
+
+_Earlier choice: a plastic bottle._ A 3-class model with a Roboflow bottle dataset reached bottle mAP50 0.84
+on its test split, but on the real rig it often missed the clear plastic bottle, and many training images had
+unlabelled bottles. It was replaced by the buds case.
 
 _Tried and dropped:_ a one-shot "capture the object in a box" detector (ORB feature matching with a GrabCut
 cut-out and a colour CamShift fallback). It worked on synthetic tests but was unreliable with real objects

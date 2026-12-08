@@ -6,16 +6,16 @@ Same pipeline as main.py; only the detection stage changes:
 
 Two custom-trained YOLO26n models:
   * Objects A/B (balls): balls_best.pt (pingpong / soccer). Most confident on the balls.
-  * Object C (plastic bottle): objects_best.pt (pingpong / soccer / bottle), 'bottle' class,
-    loaded the first time Object C is selected.
-If objects_best.pt is missing, Object C falls back to the standard COCO YOLO26n (--c-class).
+  * Object C (Samsung Galaxy Buds3 Pro case): buds_best.pt (pingpong / soccer / buds),
+    'buds' class, loaded the first time Object C is selected.
+Any other model/class can be used for Object C with --c-model / --c-class.
 
 Run (works from any folder):
   py -3.11 yolo/yolo_main.py --mock                       # webcam, no rig (commands only logged)
   py -3.11 yolo/yolo_main.py --port COM5                  # webcam + real rig
   py -3.11 yolo/yolo_main.py --source clip.mp4 --sim      # recorded video, simulated rig
 
-Keys: 0 either ball, 1 ping-pong ball, 2 soccer ball, 3 Object C (plastic bottle),
+Keys: 0 either ball, 1 ping-pong ball, 2 soccer ball, 3 Object C (Galaxy Buds3 Pro case),
       k Kalman on/off, a show all boxes, p return-home when lost,
       h home camera, space pause, q quit.
 """
@@ -39,13 +39,10 @@ from yolo.yolo_detector import YoloDetector  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Trained by yolo/train/train.py. balls_best.pt = balls only (used for A/B);
-# objects_best.pt = balls + bottle (used for Object C). The 3-class model is less
-# confident on the soccer ball (webcam median ~0.35 vs ~0.54), so the balls keep their own model.
+# buds_best.pt = balls + Galaxy Buds3 Pro case (used for Object C). The balls keep their
+# own model: adding a third class made the soccer ball less confident on our webcam.
 DEFAULT_MODEL = os.path.join(HERE, "balls_best.pt")
-_OBJECTS_MODEL = os.path.join(HERE, "objects_best.pt")
-# Standard COCO model for Object C (already in the project folder; else auto-downloaded).
-_LOCAL_COCO = os.path.join(os.path.dirname(HERE), "yolo26n.pt")
-COCO_MODEL = _LOCAL_COCO if os.path.exists(_LOCAL_COCO) else "yolo26n.pt"
+C_MODEL = os.path.join(HERE, "buds_best.pt")
 IMG_SIZES = [224, 320, 416, 480, 640]   # slider positions for the network input size
 TUNE_WIN = "YOLO Tuning"
 
@@ -58,8 +55,7 @@ OBJECT_CLASSES = {"A": (["pingpong"], "Orange ping-pong ball"),
 def make_objects(model_names: dict, c_label: str):
     """
     Build overlay profiles and class-id lists for the ball keys.
-    Object C: uses the trained model's 'bottle' class if present (see main),
-    otherwise a separate COCO model (load_object_c).
+    Object C always uses its own model (load_object_c), loaded on first use.
     """
     dummy = dict(hsv_lower=(0, 0, 0), hsv_upper=(179, 255, 255), detector="yolo")
     name_to_id = {n: i for i, n in model_names.items()}
@@ -68,17 +64,13 @@ def make_objects(model_names: dict, c_label: str):
         ids = [name_to_id[n] for n in cls_names if n in name_to_id]
         objs[key] = ObjectProfile(key, label + " (YOLO)", **dummy)
         classes[key] = ids or None
-    if "bottle" in name_to_id:
-        objs["C"] = ObjectProfile("C", "Object C: plastic bottle (YOLO)", **dummy)
-        classes["C"] = [name_to_id["bottle"]]
-    else:
-        objs["C"] = ObjectProfile("C", f"Object C: {c_label} (YOLO)", **dummy)
-        classes["C"] = None          # -> separate Object C model, see load_object_c
+    objs["C"] = ObjectProfile("C", f"Object C: {c_label} (YOLO)", **dummy)
+    classes["C"] = None              # -> separate Object C model, see load_object_c
     return objs, classes
 
 
 def load_object_c(args, cfg):
-    """Load the Object C model (objects_best.pt, else COCO) restricted to --c-class."""
+    """Load the Object C model (buds_best.pt by default) restricted to --c-class."""
     print(f"Loading {os.path.basename(args.c_model)} for Object C ({args.c_class})...")
     cdet = YoloDetector(args.c_model, conf=args.c_conf, imgsz=args.imgsz,
                         acquire_conf=args.c_acquire_conf, gate_px=cfg.kalman.gate_px)
@@ -123,13 +115,13 @@ class YoloTuner:
 
 def parse_args():
     ap = argparse.ArgumentParser(description="Pan-tilt tracker (YOLO detector)")
-    ap.add_argument("--source", default="0", help="camera index or video file")
+    ap.add_argument("--source", default="1", help="camera index or video file")
     rig = ap.add_mutually_exclusive_group()
     rig.add_argument("--port", help="serial port of the rig, e.g. COM5")
     rig.add_argument("--mock", action="store_true", help="no rig: log commands only")
     rig.add_argument("--sim", action="store_true", help="simulated rig + virtual camera")
     ap.add_argument("--object", default="A", choices=["A", "B", "ANY", "C"],
-                    help="A ping-pong, B soccer, ANY either ball, C plastic bottle")
+                    help="A ping-pong, B soccer, ANY either ball, C Galaxy Buds3 Pro case")
     ap.add_argument("--model", default=DEFAULT_MODEL, help="trained YOLO weights")
     # 0.10 / 416 tested on real webcam snapshots: 9/10 found, no false boxes
     ap.add_argument("--conf", type=float, default=0.10, help="minimum detection confidence")
@@ -138,9 +130,9 @@ def parse_args():
                     help="confidence needed to lock on to a ball away from the current track")
     # Object C: COCO class and its own thresholds. The COCO model is confident on real mugs
     # (typically 0.5-0.9), so higher thresholds keep it from locking onto shelf items.
-    ap.add_argument("--c-model", default=_OBJECTS_MODEL if os.path.exists(_OBJECTS_MODEL) else COCO_MODEL,
+    ap.add_argument("--c-model", default=C_MODEL,
                     help="YOLO weights for Object C")
-    ap.add_argument("--c-class", default="bottle", help="class name for Object C in --c-model")
+    ap.add_argument("--c-class", default="buds", help="class name for Object C in --c-model")
     ap.add_argument("--c-conf", type=float, default=0.30, help="Object C confidence near the track")
     ap.add_argument("--c-acquire-conf", type=float, default=0.45, help="Object C confidence to lock on")
     ap.add_argument("--no-kalman", action="store_true")
@@ -184,7 +176,8 @@ def main():
     det = YoloDetector(args.model, conf=args.conf, imgsz=args.imgsz,
                        acquire_conf=args.acquire_conf, gate_px=cfg.kalman.gate_px)
     print("Model classes:", list(det.names.values()))
-    objects, classes = make_objects(det.names, args.c_class)
+    c_label = "Galaxy Buds3 Pro case" if args.c_class == "buds" else args.c_class
+    objects, classes = make_objects(det.names, c_label)
     cdet = None                                   # COCO fallback detector, only if needed
     # Confidence thresholds per object (balls are low-confidence on our webcam,
     # Object C has its own). Slider changes are remembered per object.
@@ -305,7 +298,7 @@ def main():
                     bw, bh = d.rect[1]
                     info += f"  box {bw:.0f}x{bh:.0f}  w/h {bw / max(bh, 1):.2f}"
             cv2.putText(frame, info, (6, h - 26), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1, cv2.LINE_AA)
-            cv2.putText(frame, "0 any ball  1 ping-pong  2 soccer  3 bottle  q quit",
+            cv2.putText(frame, "0 any ball  1 ping-pong  2 soccer  3 buds  q quit",
                         (6, h - 44), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (200, 200, 200), 1, cv2.LINE_AA)
 
             if args.record:
