@@ -16,7 +16,7 @@ Run (works from any folder):
   py -3.11 yolo/yolo_main.py --source clip.mp4 --sim      # recorded video, simulated rig
 
 Keys: 0 either ball, 1 ping-pong ball, 2 soccer ball, 3 Object C (Galaxy Buds3 Pro case),
-      k Kalman on/off, a show all boxes, p return-home when lost,
+      k Kalman on/off, a show all boxes, m mask window on/off, p return-home when lost,
       h home camera, space pause, q quit.
 """
 
@@ -36,6 +36,7 @@ from tracker.rig import MockRig, SerialRig                   # noqa: E402
 from tracker.sim import VirtualCamera                        # noqa: E402
 from tracker import ui                                       # noqa: E402
 from yolo.yolo_detector import YoloDetector  # noqa: E402
+from yolo.mask_view import MASK_WIN, mask_view, object_mask  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Trained by yolo/train/train.py. balls_best.pt = balls only (used for A/B);
@@ -115,7 +116,7 @@ class YoloTuner:
 
 def parse_args():
     ap = argparse.ArgumentParser(description="Pan-tilt tracker (YOLO detector)")
-    ap.add_argument("--source", default="1", help="camera index or video file")
+    ap.add_argument("--source", default="0", help="camera index or video file")
     rig = ap.add_mutually_exclusive_group()
     rig.add_argument("--port", help="serial port of the rig, e.g. COM5")
     rig.add_argument("--mock", action="store_true", help="no rig: log commands only")
@@ -139,6 +140,7 @@ def parse_args():
     ap.add_argument("--log", help="CSV log path (default logs/yolo_<time>.csv)")
     ap.add_argument("--record", help="save annotated output video")
     ap.add_argument("--headless", action="store_true")
+    ap.add_argument("--no-mask", action="store_true", help="start with the mask window closed")
     ap.add_argument("--max-frames", type=int, default=0)
     ap.add_argument("--pan-sign", type=int, choices=[-1, 1])
     ap.add_argument("--tilt-sign", type=int, choices=[-1, 1])
@@ -219,6 +221,7 @@ def main():
         cv2.namedWindow(ui.MAIN_WIN, cv2.WINDOW_NORMAL)
 
     writer, show_all, paused = None, True, False
+    show_mask = not (args.headless or args.no_mask)
     fps_ema, frame_no = 0.0, 0
     t_prev = time.perf_counter()
     try:
@@ -283,6 +286,13 @@ def main():
                     conf=d and round(d.circularity, 3))
             frame_no += 1
 
+            # Mask window (made from the clean frame, before the overlay is drawn on it)
+            if show_mask:
+                mask_ms = time.perf_counter()
+                mask = object_mask(frame, d)
+                mask_ms = (time.perf_counter() - mask_ms) * 1000.0
+                cv2.imshow(MASK_WIN, mask_view(frame, d, mask, f"{objects[key_obj].name}  {mask_ms:.0f} ms"))
+
             # Overlay
             if show_all:
                 active.draw_all(frame)
@@ -298,7 +308,7 @@ def main():
                     bw, bh = d.rect[1]
                     info += f"  box {bw:.0f}x{bh:.0f}  w/h {bw / max(bh, 1):.2f}"
             cv2.putText(frame, info, (6, h - 26), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1, cv2.LINE_AA)
-            cv2.putText(frame, "0 any ball  1 ping-pong  2 soccer  3 buds  q quit",
+            cv2.putText(frame, "0 any ball  1 ping-pong  2 soccer  3 buds  m mask  q quit",
                         (6, h - 44), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (200, 200, 200), 1, cv2.LINE_AA)
 
             if args.record:
@@ -322,6 +332,10 @@ def main():
                     cfg.kalman.enabled = not cfg.kalman.enabled
                 elif key == ord("a"):
                     show_all = not show_all
+                elif key == ord("m"):
+                    show_mask = not show_mask
+                    if not show_mask:
+                        cv2.destroyWindow(MASK_WIN)
                 elif key == ord("p"):
                     cfg.control.return_home = not cfg.control.return_home
                 elif key == ord("h"):
