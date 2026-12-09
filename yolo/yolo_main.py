@@ -16,7 +16,8 @@ Run (works from any folder):
   py -3.11 yolo/yolo_main.py --source clip.mp4 --sim      # recorded video, simulated rig
 
 Keys: 0 either ball, 1 ping-pong ball, 2 soccer ball, 3 Object C (Galaxy Buds3 Pro case),
-      k Kalman on/off, a show all boxes, m mask window on/off, p return-home when lost,
+      k Kalman on/off, a show all boxes, m mask window on/off, r record on/off,
+      p return-home when lost,
       h home camera, space pause, q quit.
 """
 
@@ -37,6 +38,7 @@ from tracker.sim import VirtualCamera                        # noqa: E402
 from tracker import ui                                       # noqa: E402
 from yolo.yolo_detector import YoloDetector  # noqa: E402
 from yolo.mask_view import MASK_WIN, mask_view, object_mask  # noqa: E402
+from yolo.recorder import ClipRecorder  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Trained by yolo/train/train.py. balls_best.pt = balls only (used for A/B);
@@ -222,6 +224,7 @@ def main():
 
     writer, show_all, paused = None, True, False
     show_mask = not (args.headless or args.no_mask)
+    rec = ClipRecorder(live=is_live, src_fps=src_fps)    # key r: raw + tracked camera video
     fps_ema, frame_no = 0.0, 0
     t_prev = time.perf_counter()
     try:
@@ -286,6 +289,8 @@ def main():
                     conf=d and round(d.circularity, 3))
             frame_no += 1
 
+            raw = frame.copy() if rec.on else None      # clean camera image for the raw video
+
             # Mask window (made from the clean frame, before the overlay is drawn on it)
             if show_mask:
                 mask_ms = time.perf_counter()
@@ -308,13 +313,16 @@ def main():
                     bw, bh = d.rect[1]
                     info += f"  box {bw:.0f}x{bh:.0f}  w/h {bw / max(bh, 1):.2f}"
             cv2.putText(frame, info, (6, h - 26), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1, cv2.LINE_AA)
-            cv2.putText(frame, "0 any ball  1 ping-pong  2 soccer  3 buds  m mask  q quit",
+            cv2.putText(frame, "0 any ball  1 ping-pong  2 soccer  3 buds  m mask  r record  q quit",
                         (6, h - 44), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (200, 200, 200), 1, cv2.LINE_AA)
 
             if args.record:
                 if writer is None:
                     writer = cv2.VideoWriter(args.record, cv2.VideoWriter_fourcc(*"mp4v"), src_fps, (w, h))
                 writer.write(frame)
+            if rec.on:
+                rec.write(raw, frame)
+                ClipRecorder.draw_rec(frame, rec.elapsed())   # on screen only, not in the video
 
             if not args.headless:
                 cv2.imshow(ui.MAIN_WIN, frame)
@@ -332,6 +340,8 @@ def main():
                     cfg.kalman.enabled = not cfg.kalman.enabled
                 elif key == ord("a"):
                     show_all = not show_all
+                elif key == ord("r"):
+                    rec.toggle(w, h)
                 elif key == ord("m"):
                     show_mask = not show_mask
                     if not show_mask:
@@ -347,6 +357,7 @@ def main():
                 break
     finally:
         cap.release()
+        rec.stop()
         if writer:
             writer.release()
         rig.close()
