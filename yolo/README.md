@@ -14,6 +14,7 @@ camera -> YOLO26n (pingpong / soccer / buds) -> Kalman -> PID -> serial rig -> s
 | `yolo_main.py` | Full tracker: detection, filtering, control, serial, overlay, logging |
 | `detect_balls.py` | Detection only (no rig), for checking the model |
 | `mask_view.py` | Mask of the tracked object for the mask window (GrabCut inside the box) |
+| `recorder.py` | Records the rig camera (key `r`), raw and with overlay |
 | `yolo_detector.py` | Wraps the model, picks the best box, confidence hysteresis |
 | `balls_best.pt` | Trained ball model (pingpong / soccer), used for keys 0-2 |
 | `buds_best.pt` | Trained 3-class model (pingpong / soccer / buds), used for Object C |
@@ -47,6 +48,7 @@ py -3.11 C:\Users\sanji\Desktop\pantilt_tracker\yolo\yolo_main.py --port COM5 --
 | `k` | Kalman filter on/off |
 | `a` | Show/hide all candidate boxes |
 | `m` | Show/hide the mask window: the tracked object's outline (GrabCut inside the YOLO box) and a cut-out, about 25 ms per frame (`--no-mask` starts with it off) |
+| `r` | Start/stop recording the rig camera: `recordings/rig_<time>_raw.mp4` (camera only) and `_tracked.mp4` (with overlay), saved at real-time speed |
 | `p` | Return to centre when the ball is lost |
 | `h` | Home the camera (`0 0`) |
 | `space` | Pause |
