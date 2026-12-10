@@ -77,8 +77,8 @@ At that level, when the ball was hidden, a weak false box (a blurred hand, conf 
 - **0.25** (`--acquire-conf`) for boxes anywhere else, to start a new lock.
 
 ## Simulated closed-loop test
-`tools/make_test_video.py --photo` cuts the real ball out of a webcam snapshot and moves it through the
-same room, with a 6-frame occlusion. `yolo_main.py --sim` closes the loop with a simulated servo.
+A test clip was made by cutting the real ball out of a webcam snapshot and moving it through the same room,
+with a 6-frame occlusion. `yolo_main.py --sim` closes the loop with a simulated servo.
 
 | Run | Detect rate | Mean err | RMS err | Max err |
 |---|---|---|---|---|
@@ -86,8 +86,9 @@ same room, with a 6-frame occlusion. `yolo_main.py --sim` closes the loop with a
 | Hysteresis 0.10 / 0.25, Kalman on | 98.3% | 25.8 px | 27.4 px | 82 px (first frame) |
 | Hysteresis, Kalman off | 98.3% | 26.6 px | 28.1 px | 82 px |
 
-Plot: `logs/yolo_sim_compare.png`. _TODO: repeat on the real rig with each ball; tune Kp/Kd/Lead to reduce
-the ~26 px following lag._
+Plot: `logs/yolo_sim_compare.png`. On the real rig (Kalman on, one logged session) the mean centring error was
+68 px for the ping-pong ball, 70 px for the soccer ball and 58 px for the buds case, larger than in simulation
+because the hand moves faster and the real servos and camera add delay. See the main [README](../README.md#4-performance).
 
 ## Object C: a Galaxy Buds3 Pro case
 **Choice.** A Samsung Galaxy Buds3 Pro charging case. A plastic bottle was tried first (see the end of this
@@ -143,7 +144,10 @@ Another model/class can be chosen with `--c-model` and `--c-class`.
   webcam. Extra photos of the real case taken on the rig's webcam (`detect_balls.py`, key `s`) would make it
   more robust.
 
-_TODO: rotation / lid test on the rig (plot w/h, confidence and centring error vs time) and tracking measurements._
+**Result on the rig.** The buds case was detected in 92% of frames with a mean centring error of 58 px (95% under
+117 px) at about 14 FPS while it was moved, rotated and opened. The mask window (`m`) showed the outline changing
+with the rotation, and `box_w`, `box_h` and `conf` in the CSV log give the data to plot it. A plot of aspect ratio
+against time was not made.
 
 _Earlier choice: a plastic bottle._ A 3-class model with a Roboflow bottle dataset reached bottle mAP50 0.84
 on its test split, but on the real rig it often missed the clear plastic bottle, and many training images had
