@@ -22,23 +22,6 @@ camera -> YOLO26n (pingpong / soccer / buds) -> Kalman -> PID -> serial rig -> s
 | `train/merge_datasets.py` | Merges the Roboflow exports into one dataset (`--c-dir` adds Object C) |
 | `train/train.py` | Fine-tunes YOLO26n on that dataset |
 
-## Run it
-Always use `py -3.11`. The scripts work from any folder.
-
-```powershell
-# 1. Check detection only
-py -3.11 C:\Users\sanji\Desktop\pantilt_tracker\yolo\detect_balls.py
-
-# 2. Full tracker, no rig (commands are only logged)
-py -3.11 C:\Users\sanji\Desktop\pantilt_tracker\yolo\yolo_main.py --mock
-
-# 3. At the lab: find the COM port and axis directions once
-py -3.11 C:\Users\sanji\Desktop\pantilt_tracker\tools\rig_test.py --list
-py -3.11 C:\Users\sanji\Desktop\pantilt_tracker\tools\rig_test.py COM5
-
-# 4. Full tracker on the rig (use the signs rig_test.py printed)
-py -3.11 C:\Users\sanji\Desktop\pantilt_tracker\yolo\yolo_main.py --port COM5 --pan-sign 1 --tilt-sign 1
-```
 
 | Key | Action |
 |---|---|
