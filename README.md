@@ -32,7 +32,7 @@ py -3.11 yolo/detect_balls.py
 # Full tracker, no rig: commands are only logged
 py -3.11 yolo/yolo_main.py --mock
 
-# At the lab: find the COM port and the direction of each axis (one-off)
+# To find the COM port and the direction of each axis (one-off)
 py -3.11 tools/rig_test.py --list
 py -3.11 tools/rig_test.py COM5
 
@@ -104,7 +104,7 @@ they missed the balls too often, and a colour mask also matches walls and shadow
 | 10 real webcam snapshots, soccer ball | 9/10 found, no false boxes |
 | COCO-pretrained YOLO11n, same snapshots | 0/10 |
 
-**Confidence hysteresis.** On the lab webcam the model is less sure than on the dataset images, so a low
+**Confidence hysteresis.** On the webcam the model is less sure than on the dataset images, so a low
 threshold (0.10) is needed to keep the ball. At that level a blurred hand briefly pulled the camera 320 px away.
 The detector therefore uses 0.10 only for boxes within 150 px of the Kalman prediction and 0.25 to lock onto a new
 object. The Kalman hint is what rejects the distractors.
@@ -179,8 +179,7 @@ The tracked point is the box centre. Box width, height and confidence are logged
 ## 3. Development and testing tools
 - `yolo_main.py --mock` and `main.py --mock`: log the commands with no hardware.
 - `--sim`: closed-loop simulation on a recorded video. The virtual camera crops a moving window from the recorded
-  frame according to a simulated servo (delay and first-order lag) using the rig's real angle range. This allowed
-  tuning before lab time.
+  frame according to a simulated servo (delay and first-order lag) using the rig's real angle range.
 - `tools/rig_test.py`: lists ports, checks the axis directions and measures the serial round-trip time.
 - `tools/record_video.py`: records raw footage of each object.
 - `tools/plot_log.py`: plots and compares runs (centring error, commands, FPS).
